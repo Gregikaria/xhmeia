@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Εργαστήριο Καύσης Υδρογονανθράκων & Ισοστάθμισης</title>
+<style>
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+  body {
+    margin: 0; padding: 0;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: #0f172a; color: #f8fafc;
+    display: flex; flex-direction: column; height: 100vh; overflow: hidden;
+  }
+  header {
+    background: #1e293b; padding: 12px 24px;
+    display: flex; justify-content: space-between; align-items: center;
+    border-bottom: 2px solid #334155;
+  }
+  header h1 { margin: 0; font-size: 1.35rem; color: #f97316; display: flex; align-items: center; gap: 10px; }
+  .tabs { display: flex; gap: 10px; }
+  .tab-btn {
+    background: #334155; color: #cbd5e1; border: 2px solid transparent;
+    padding: 10px 18px; border-radius: 10px; font-size: 1rem; font-weight: bold;
+    cursor: pointer; transition: 0.2s;
+  }
+  .tab-btn.active { background: #ea580c; color: white; border-color: #fdba74; }
+  .tab-btn:hover:not(.active) { background: #475569; }
+
+  .view-section { display: none; flex: 1; overflow: hidden; }
+  .view-section.active { display: flex; }
+
+  /* --- TAB 1: BURNER SIMULATION --- */
+  .burner-layout { display: flex; flex: 1; width: 100%; }
+  .burner-stage {
+    flex: 1.4; position: relative;
+    background: radial-gradient(circle at 50% 70%, #1e293b 0%, #090d16 100%);
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+  }
+  canvas#flameCanvas { width: 100%; height: 100%; display: block; }
+  
+  .stage-hud {
+    position: absolute; top: 18px; left: 18px; right: 18px;
+    display: flex; justify-content: space-between; pointer-events: none;
+  }
+  .hud-box {
+    background: rgba(15, 23, 42, 0.85); border: 1px solid #334155;
+    padding: 12px 18px; border-radius: 12px; backdrop-filter: blur(4px);
+  }
+  .hud-title { font-size: 0.85rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; }
+  .hud-value { font-size: 1.3rem; font-weight: bold; margin-top: 4px; }
+
+  .burner-controls {
+    flex: 1; max-width: 440px; background: #1e293b; border-left: 2px solid #334155;
+    padding: 20px; display: flex; flex-direction: column; gap: 18px; overflow-y: auto;
+  }
+  .control-card {
+    background: #0f172a; border: 1px solid #334155; border-radius: 12px; padding: 16px;
+  }
+  .control-card h3 { margin: 0 0 12px 0; font-size: 1.05rem; color: #38bdf8; }
+
+  select {
+    width: 100%; padding: 10px; border-radius: 8px; background: #1e293b;
+    color: #f8fafc; border: 1px solid #475569; font-size: 1.05rem; font-weight: bold;
+  }
+
+  .slider-container { margin-top: 10px; }
+  .slider-labels { display: flex; justify-content: space-between; font-size: 0.85rem; color: #cbd5e1; margin-bottom: 6px; }
+  input[type=range] {
+    width: 100%; height: 14px; border-radius: 8px; background: #334155;
+    outline: none; cursor: pointer; accent-color: #38bdf8;
+  }
+
+  .products-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px;
+  }
+  .product-pill {
+    padding: 10px; border-radius: 8px; text-align: center; font-weight: bold;
+    background: #1e293b; border: 1px solid #334155; transition: 0.3s;
+  }
+  .product-pill.active-safe { background: #064e3b; border-color: #10b981; color: #6ee7b7; }
+  .product-pill.active-danger { background: #7f1d1d; border-color: #ef4444; color: #fca5a5; }
+  .product-pill.active-soot { background: #27272a; border-color: #71717a; color: #e4e4e7; }
+  .product-pill.dimmed { opacity: 0.3; }
+
+  .equation-preview {
+    background: #1e293b; padding: 12px; border-radius: 8px;
+    font-size: 1.15rem; font-weight: bold; text-align: center;
+    border-left: 4px solid #f97316; line-height: 1.6;
+  }
+
+  /* --- TAB 2: BALANCING GAME --- */
+  .balance-layout {
+    flex: 1; display: flex; flex-direction: column; align-items: center;
+    padding: 24px; overflow-y: auto; gap: 20px;
+    background: radial-gradient(circle at top, #1e293b 0%, #0f172a 100%);
+  }
+  .fuel-selector-bar {
+    display: flex; flex-wrap: wrap; gap: 10px; justify-content: center;
+  }
+  .fuel-chip {
+    background: #334155; color: #f8fafc; border: 2px solid transparent;
+    padding: 8px 16px; border-radius: 20px; font-weight: bold; cursor: pointer; font-size: 1rem;
+  }
+  .fuel-chip.selected { background: #2563eb; border-color: #93c5fd; }
+
+  .equation-board {
+    background: #1e293b; border: 2px solid #334155; border-radius: 16px;
+    padding: 28px 36px; display: flex; flex-wrap: wrap; align-items: center;
+    justify-content: center; gap: 16px; font-size: 2rem; font-weight: bold;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+  }
+  .term-box {
+    display: flex; align-items: center; gap: 10px;
+    background: #0f172a; padding: 12px 18px; border-radius: 12px; border: 1px solid #475569;
+  }
+  .coeff-control {
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+  }
+  .coeff-btn {
+    width: 38px; height: 32px; background: #334155; color: white; border: none;
+    border-radius: 6px; font-size: 1.2rem; font-weight: bold; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .coeff-btn:hover { background: #38bdf8; color: #0f172a; }
+  .coeff-num {
+    font-size: 1.8rem; color: #38bdf8; min-width: 44px; text-align: center;
+    background: #1e293b; border-radius: 6px; padding: 2px 6px;
+  }
+
+  .scales-container {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px;
+    width: 100%; max-width: 900px;
+  }
+  .atom-scale-card {
+    background: #1e293b; border: 2px solid #334155; border-radius: 14px;
+    padding: 16px; text-align: center; transition: 0.3s;
+  }
+  .atom-scale-card.balanced { border-color: #10b981; background: rgba(6, 78, 59, 0.35); }
+  .atom-scale-card.unbalanced { border-color: #f59e0b; }
+  .scale-header { font-size: 1.25rem; font-weight: bold; margin-bottom: 12px; }
+  .scale-bars {
+    display: flex; justify-content: space-around; align-items: flex-end;
+    height: 110px; border-bottom: 2px solid #475569; padding-bottom: 6px; margin-bottom: 8px;
+  }
+  .bar-col { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 40%; }
+  .bar-fill {
+    width: 100%; border-radius: 6px 6px 0 0; transition: height 0.3s, background 0.3s;
+    min-height: 6px;
+  }
+  .bar-count { font-size: 1.3rem; font-weight: bold; }
+  .scale-side-label { font-size: 0.85rem; color: #94a3b8; }
+
+  .status-banner {
+    padding: 14px 28px; border-radius: 12px; font-size: 1.2rem; font-weight: bold;
+    text-align: center; max-width: 900px; width: 100%;
+  }
+  .status-banner.success { background: #065f46; color: #6ee7b7; border: 2px solid #10b981; }
+  .status-banner.pending { background: #1e293b; color: #cbd5e1; border: 1px solid #475569; }
+  .status-banner.hint { background: #78350f; color: #fde68a; border: 1px solid #f59e0b; }
+
+  .action-row { display: flex; gap: 12px; }
+  .btn-action {
+    padding: 12px 22px; border-radius: 10px; border: none; font-size: 1rem;
+    font-weight: bold; cursor: pointer; background: #475569; color: white;
+  }
+  .btn-action:hover { background: #64748b; }
+  .btn-hint { background: #d97706; }
+  .btn-hint:hover { background: #b45309; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🔥 Εργαστήριο Καύσης & Ισοστάθμισης Υδρογονανθράκων</h1>
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('burner')">1. Πείραμα Καύσης (Τέλεια / Ατελής)</button>
+    <button class="tab-btn" onclick="switchTab('balance')">2. Εξάσκηση Ισοστάθμισης</button>
+  </div>
+</header>
+
+<!-- TAB 1: BURNER SIMULATION -->
+<div id="tab-burner" class="view-section active">
+  <div class="burner-layout">
+    <div class="burner-stage">
+      <div class="stage-hud">
+        <div class="hud-box">
+          <div class="hud-title">Είδος Καύσης</div>
+          <div class="hud-value" id="comb-type-label" style="color:#38bdf8;">Τέλεια Καύση</div>
+        </div>
+        <div class="hud-box" style="text-align:right;">
+          <div class="hud-title">Θερμοκρασία Φλόγας</div>
+          <div class="hud-value" id="flame-temp-label" style="color:#fbbf24;">~1950 °C</div>
+        </div>
+      </div>
+      <canvas id="flameCanvas"></canvas>
+    </div>
+
+    <div class="burner-controls">
+      <div class="control-card">
+        <h3>1. Επιλογή Καυσίμου (Υδρογονάνθρακας)</h3>
+        <select id="burner-fuel" onchange="updateBurner()">
+          <option value="CH4">Μεθάνιο (CH₄) - Φυσικό αέριο</option>
+          <option value="C2H6">Αιθάνιο (C₂H₆)</option>
+          <option value="C2H4">Αιθένιο (C₂H₄)</option>
+          <option value="C2H2">Αιθίνιο (C₂H₂) - Ασετυλίνη</option>
+          <option value="C3H8" selected>Προπάνιο (C₃H₈) - Υγραέριο</option>
+          <option value="C4H10">Βουτάνιο (C₄H₁₀) - Αναπτήρες</option>
+        </select>
+      </div>
+
+      <div class="control-card">
+        <h3>2. Ρύθμιση Παροχής Οξυγόνου (Αέρας)</h3>
+        <div class="slider-container">
+          <div class="slider-labels">
+            <span>Κλειστή (Έλλειψη O₂)</span>
+            <span id="o2-percent" style="font-weight:bold; color:#38bdf8;">100%</span>
+            <span>Πλήρης (Περίσσεια O₂)</span>
+          </div>
+          <input type="range" id="o2-slider" min="15" max="100" value="95" oninput="updateBurner()">
+        </div>
+        <p id="o2-desc" style="font-size:0.9rem; color:#94a3b8; margin:10px 0 0 0;">
+          Επαρκές οξυγόνο: όλος ο άνθρακας οξειδώνεται πλήρως σε CO₂. Γαλάζια, καθαρή φλόγα.
+        </p>
+      </div>
+
+      <div class="control-card">
+        <h3>3. Προϊόντα που Παράγονται</h3>
+        <div class="products-grid">
+          <div class="product-pill active-safe" id="prod-co2">CO₂ (Διοξείδιο του C)</div>
+          <div class="product-pill active-safe" id="prod-h2o">H₂O (Υδρατμοί)</div>
+          <div class="product-pill dimmed" id="prod-co">CO (Μονοξείδιο - Τοξικό!)</div>
+          <div class="product-pill dimmed" id="prod-c">C (Αιθάλη / Κάπνα)</div>
+        </div>
+      </div>
+
+      <div class="control-card">
+        <h3>Χημική Εξίσωση Αντίδρασης</h3>
+        <div class="equation-preview" id="burner-eq">
+          C₃H₈ + 5 O₂ → 3 CO₂ + 4 H₂O
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TAB 2: BALANCING GAME -->
+<div id="tab-balance" class="view-section">
+  <div class="balance-layout">
+    <div style="text-align:center;">
+      <h2 style="margin:0 0 6px 0; color:#38bdf8;">Ισοστάθμιση Τέλειας Καύσης</h2>
+      <div style="color:#94a3b8; font-size:1rem;">Ρυθμίστε τους συντελεστές ώστε τα άτομα C, H και O να είναι ίσα αριστερά και δεξιά (μόνο ακέραιοι!).</div>
+    </div>
+
+    <div class="fuel-selector-bar" id="balance-fuel-list"></div>
+
+    <div class="equation-board" id="equation-board"></div>
+
+    <div class="scales-container">
+      <div class="atom-scale-card" id="card-C">
+        <div class="scale-header">Άνθρακας (C)</div>
+        <div class="scale-bars">
+          <div class="bar-col">
+            <div class="bar-count" id="c-left-num">0</div>
+            <div class="bar-fill" id="c-left-bar" style="background:#64748b; height:10px;"></div>
+            <div class="scale-side-label">Αντιδρώντα</div>
+          </div>
+          <div class="bar-col">
+            <div class="bar-count" id="c-right-num">0</div>
+            <div class="bar-fill" id="c-right-bar" style="background:#64748b; height:10px;"></div>
+            <div class="scale-side-label">Προϊόντα</div>
+          </div>
+        </div>
+        <div id="c-status" style="font-weight:bold;">—</div>
+      </div>
+
+      <div class="atom-scale-card" id="card-H">
+        <div class="scale-header">Υδρογόνο (H)</div>
+        <div class="scale-bars">
+          <div class="bar-col">
+            <div class="bar-count" id="h-left-num">0</div>
+            <div class="bar-fill" id="h-left-bar" style="background:#38bdf8; height:10px;"></div>
+            <div class="scale-side-label">Αντιδρώντα</div>
+          </div>
+          <div class="bar-col">
+            <div class="bar-count" id="h-right-num">0</div>
+            <div class="bar-fill" id="h-right-bar" style="background:#38bdf8; height:10px;"></div>
+            <div class="scale-side-label">Προϊόντα</div>
+          </div>
+        </div>
+        <div id="h-status" style="font-weight:bold;">—</div>
+      </div>
+
+      <div class="atom-scale-card" id="card-O">
+        <div class="scale-header">Οξυγόνο (O)</div>
+        <div class="scale-bars">
+          <div class="bar-col">
+            <div class="bar-count" id="o-left-num">0</div>
+            <div class="bar-fill" id="o-left-bar" style="background:#ef4444; height:10px;"></div>
+            <div class="scale-side-label">Αντιδρώντα</div>
+          </div>
+          <div class="bar-col">
+            <div class="bar-count" id="o-right-num">0</div>
+            <div class="bar-fill" id="o-right-bar" style="background:#ef4444; height:10px;"></div>
+            <div class="scale-side-label">Προϊόντα</div>
+          </div>
+        </div>
+        <div id="o-status" style="font-weight:bold;">—</div>
+      </div>
+    </div>
+
+    <div class="status-banner pending" id="balance-feedback">
+      Ξεκινήστε ισοσταθμίζοντας πρώτα τον Άνθρακα (C), μετά το Υδρογόνο (H) και τέλος το Οξυγόνο (O)!
+    </div>
+
+    <div class="action-row">
+      <button class="btn-action btn-hint" onclick="showStepHint()">💡 Βοήθεια Βήμα-Βήμα</button>
+      <button class="btn-action" onclick="resetCoefficients()">🔄 Μηδενισμός (1-1-1-1)</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// Hydrocarbon Data
+const FUELS = {
+  'CH4':   { name: 'Μεθάνιο',  formula: 'CH₄',   c: 1, h: 4 },
+  'C2H6':  { name: 'Αιθάνιο',  formula: 'C₂H₆',  c: 2, h: 6 },
+  'C2H4':  { name: 'Αιθένιο',  formula: 'C₂H₄',  c: 2, h: 4 },
+  'C2H2':  { name: 'Αιθίνιο',  formula: 'C₂H₂',  c: 2, h: 2 },
+  'C3H8':  { name: 'Προπάνιο', formula: 'C₃H₈',  c: 3, h: 8 },
+  'C4H10': { name: 'Βουτάνιο', formula: 'C₄H₁₀', c: 4, h: 10 },
+  'C5H12': { name: 'Πεντάνιο', formula: 'C₅H₁₂', c: 5, h: 12 },
+  'C6H14': { name: 'Εξάνιο',   formula: 'C₆H₁₄', c: 6, h: 14 }
+};
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.view-section').forEach(s => s.classList.remove('active'));
+  if (tab === 'burner') {
+    document.querySelectorAll('.tab-btn')[0].classList.add('active');
+    document.getElementById('tab-burner').classList.add('active');
+    resizeFlameCanvas();
+  } else {
+    document.querySelectorAll('.tab-btn')[1].classList.add('active');
+    document.getElementById('tab-balance').classList.add('active');
+  }
+}
+
+/* =========================================================
+   PART 1: BURNER SIMULATION & PARTICLE ENGINE
+   ========================================================= */
+const fCanvas = document.getElementById('flameCanvas');
+const fCtx = fCanvas.getContext('2d');
+let fW, fH;
+
+function resizeFlameCanvas() {
+  if (!fCanvas.parentElement) return;
+  fW = fCanvas.parentElement.clientWidth;
+  fH = fCanvas.parentElement.clientHeight;
+  fCanvas.width = fW;
+  fCanvas.height = fH;
+}
+window.addEventListener('resize', resizeFlameCanvas);
+resizeFlameCanvas();
+
+let flameParticles = [];
+let sootParticles = [];
+let gasParticles = [];
+let o2Level = 95; // 15 to 100
+
+function getBalancedPerfect(c, h) {
+  // CxHy + (x + y/4) O2 -> x CO2 + (y/2) H2O
+  let f = 1, o2 = c + h / 4, co2 = c, h2o = h / 2;
+  if (!Number.isInteger(o2) || !Number.isInteger(h2o)) {
+    f *= 2; o2 *= 2; co2 *= 2; h2o *= 2;
+  }
+  return { f, o2, co2, h2o };
+}
+
+function getBalancedIncompleteCO(c, h) {
+  // CxHy + (x/2 + y/4) O2 -> x CO + (y/2) H2O
+  let f = 1, o2 = c / 2 + h / 4, co = c, h2o = h / 2;
+  while (!Number.isInteger(o2) || !Number.isInteger(h2o)) {
+    f *= 2; o2 *= 2; co *= 2; h2o *= 2;
+  }
+  return { f, o2, co, h2o };
+}
+
+function getBalancedIncompleteSoot(c, h) {
+  // CxHy + (y/4) O2 -> x C + (y/2) H2O
+  let f = 1, o2 = h / 4, cSolid = c, h2o = h / 2;
+  while (!Number.isInteger(o2) || !Number.isInteger(h2o)) {
+    f *= 2; o2 *= 2; cSolid *= 2; h2o *= 2;
+  }
+  return { f, o2, cSolid, h2o };
+}
+
+function formatCoeff(n) { return n === 1 ? '' : n + ' '; }
+
+function updateBurner() {
+  const fuelKey = document.getElementById('burner-fuel').value;
+  const fuel = FUELS[fuelKey];
+  o2Level = parseInt(document.getElementById('o2-slider').value);
+  document.getElementById('o2-percent').textContent = o2Level + '%';
+
+  const typeLabel = document.getElementById('comb-type-label');
+  const tempLabel = document.getElementById('flame-temp-label');
+  const descEl = document.getElementById('o2-desc');
+  const eqEl = document.getElementById('burner-eq');
+
+  const pCO2 = document.getElementById('prod-co2');
+  const pH2O = document.getElementById('prod-h2o');
+  const pCO  = document.getElementById('prod-co');
+  const pC   = document.getElementById('prod-c');
+
+  // Reset classes
+  [pCO2, pH2O, pCO, pC].forEach(el => el.className = 'product-pill dimmed');
+
+  if (o2Level >= 75) {
+    // Perfect combustion
+    typeLabel.textContent = 'Τέλεια Καύση';
+    typeLabel.style.color = '#38bdf8';
+    tempLabel.textContent = '~1950 °C (Μέγιστη θερμότητα)';
+    tempLabel.style.color = '#38bdf8';
+    descEl.textContent = 'Επαρκές οξυγόνο (περίσσεια αέρα): όλος ο άνθρακας οξειδώνεται πλήρως σε CO₂. Γαλάζια, καθαρή, αθόρυβη φλόγα χωρίς κάπνα.';
+
+    pCO2.className = 'product-pill active-safe';
+    pH2O.className = 'product-pill active-safe';
+
+    const eq = getBalancedPerfect(fuel.c, fuel.h);
+    eqEl.innerHTML = `${formatCoeff(eq.f)}${fuel.formula} + ${formatCoeff(eq.o2)}O₂ → <span style="color:#6ee7b7">${formatCoeff(eq.co2)}CO₂</span> + <span style="color:#6ee7b7">${formatCoeff(eq.h2o)}H₂O</span>`;
+  } else if (o2Level >= 40) {
+    // Incomplete -> CO + Soot mix
+    typeLabel.textContent = 'Ατελής Καύση (Σχηματισμός CO)';
+    typeLabel.style.color = '#f59e0b';
+    tempLabel.textContent = '~1100 °C (Μειωμένη θερμότητα)';
+    tempLabel.style.color = '#f59e0b';
+    descEl.textContent = 'Περιορισμένο οξυγόνο: παράγεται το άχρωμο και θανατηφόρο μονοξείδιο του άνθρακα (CO) και λίγη αιθάλη. Κίτρινη-πορτοκαλί φωτεινή φλόγα.';
+
+    pH2O.className = 'product-pill active-safe';
+    pCO.className  = 'product-pill active-danger';
+    pC.className   = 'product-pill active-soot';
+
+    const eq = getBalancedIncompleteCO(fuel.c, fuel.h);
+    eqEl.innerHTML = `${formatCoeff(eq.f)}${fuel.formula} + ${formatCoeff(eq.o2)}O₂ → <span style="color:#fca5a5">${formatCoeff(eq.co)}CO</span> + <span style="color:#6ee7b7">${formatCoeff(eq.h2o)}H₂O</span>`;
+  } else {
+    // Severe Incomplete -> Heavy Soot (C) + CO
+    typeLabel.textContent = 'Έντονα Ατελής Καύση (Αιθάλη / Κάπνα)';
+    typeLabel.style.color = '#ef4444';
+    tempLabel.textContent = '~750 °C (Χαμηλή θερμότητα)';
+    tempLabel.style.color = '#ef4444';
+    descEl.textContent = 'Μεγάλη έλλειψη οξυγόνου: τα άτομα άνθρακα δεν προλαβαίνουν να οξειδωθούν και ελευθερώνονται ως μαύρος καπνός (αιθάλη, C) μαζί με CO.';
+
+    pH2O.className = 'product-pill active-safe';
+    pCO.className  = 'product-pill active-danger';
+    pC.className   = 'product-pill active-soot';
+
+    const eq = getBalancedIncompleteSoot(fuel.c, fuel.h);
+    eqEl.innerHTML = `${formatCoeff(eq.f)}${fuel.formula} + ${formatCoeff(eq.o2)}O₂ → <span style="color:#e4e4e7">${formatCoeff(eq.cSolid)}C (αιθάλη)</span> + <span style="color:#6ee7b7">${formatCoeff(eq.h2o)}H₂O</span>`;
+  }
+}
+
+function animateBurner() {
+  if (!fW || !fH) { requestAnimationFrame(animateBurner); return; }
+  fCtx.clearRect(0, 0, fW, fH);
+
+  const burnerX = fW / 2;
+  const burnerTopY = fH - 110;
+
+  // Spawn flame particles
+  const completeness = (o2Level - 15) / 85; // 0 (sooty) to 1 (blue)
+  for (let i = 0; i < 6; i++) {
+    flameParticles.push({
+      x: burnerX + (Math.random() - 0.5) * 26,
+      y: burnerTopY,
+      vx: (Math.random() - 0.5) * 1.4,
+      vy: -3.2 - Math.random() * 2.5,
+      size: 16 + Math.random() * 14,
+      life: 1.0,
+      decay: 0.016 + Math.random() * 0.012,
+      blueFactor: completeness
+    });
+  }
+
+  // Spawn soot particles if incomplete
+  if (o2Level < 75 && Math.random() < (75 - o2Level) / 45) {
+    sootParticles.push({
+      x: burnerX + (Math.random() - 0.5) * 35,
+      y: burnerTopY - 110,
+      vx: (Math.random() - 0.5) * 2.2,
+      vy: -2.0 - Math.random() * 1.8,
+      size: 6 + Math.random() * 10,
+      alpha: 0.75
+    });
+  }
+
+  // Spawn rising gas labels occasionally
+  if (Math.random() < 0.035) {
+    let label = 'CO₂';
+    let color = '#6ee7b7';
+    if (o2Level >= 75) {
+      label = Math.random() < 0.5 ? 'CO₂' : 'H₂O';
+      color = '#6ee7b7';
+    } else if (o2Level >= 40) {
+      const r = Math.random();
+      label = r < 0.5 ? 'CO (Τοξικό!)' : (r < 0.8 ? 'H₂O' : 'C (Αιθάλη)');
+      color = label.includes('CO') ? '#fca5a5' : (label.includes('C ') ? '#d4d4d8' : '#6ee7b7');
+    } else {
+      const r = Math.random();
+      label = r < 0.55 ? 'C (Κάπνα)' : (r < 0.8 ? 'CO' : 'H₂O');
+      color = label.includes('C ') ? '#e4e4e7' : (label === 'CO' ? '#fca5a5' : '#6ee7b7');
+    }
+    gasParticles.push({
+      x: burnerX + (Math.random() - 0.5) * 90,
+      y: burnerTopY - 140,
+      vy: -1.4,
+      text: label,
+      color: color,
+      alpha: 1.0
+    });
+  }
+
+  // Draw Flame (Additive blending for glow)
+  fCtx.save();
+  fCtx.globalCompositeOperation = 'lighter';
+  for (let i = flameParticles.length - 1; i >= 0; i--) {
+    let p = flameParticles[i];
+    p.x += p.vx + Math.sin(p.y * 0.04) * 0.6;
+    p.y += p.vy;
+    p.life -= p.decay;
+    p.size *= 0.985;
+
+    if (p.life <= 0) {
+      flameParticles.splice(i, 1);
+      continue;
+    }
+
+    const grad = fCtx.createRadialGradient(p.x, p.y, 1, p.x, p.y, p.size);
+    if (p.blueFactor > 0.75) {
+      // Clean Blue Bunsen Flame
+      grad.addColorStop(0, `rgba(186, 230, 253, ${p.life * 0.9})`);
+      grad.addColorStop(0.5, `rgba(14, 165, 233, ${p.life * 0.6})`);
+      grad.addColorStop(1, 'rgba(2, 132, 199, 0)');
+    } else {
+      // Yellow / Orange Luminous Flame
+      grad.addColorStop(0, `rgba(254, 240, 138, ${p.life * 0.9})`);
+      grad.addColorStop(0.45, `rgba(249, 115, 22, ${p.life * 0.7})`);
+      grad.addColorStop(1, 'rgba(220, 38, 38, 0)');
+    }
+    fCtx.fillStyle = grad;
+    fCtx.beginPath();
+    fCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    fCtx.fill();
+  }
+  fCtx.restore();
+
+  // Draw Soot / Black Smoke
+  for (let i = sootParticles.length - 1; i >= 0; i--) {
+    let s = sootParticles[i];
+    s.x += s.vx + Math.sin(s.y * 0.03) * 0.8;
+    s.y += s.vy;
+    s.size += 0.15;
+    s.alpha -= 0.005;
+    if (s.alpha <= 0 || s.y < 0) {
+      sootParticles.splice(i, 1);
+      continue;
+    }
+    fCtx.fillStyle = `rgba(24, 24, 27, ${s.alpha})`;
+    fCtx.beginPath();
+    fCtx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+    fCtx.fill();
+  }
+
+  // Draw Gas Labels
+  fCtx.font = 'bold 16px sans-serif';
+  fCtx.textAlign = 'center';
+  for (let i = gasParticles.length - 1; i >= 0; i--) {
+    let g = gasParticles[i];
+    g.y += g.vy;
+    g.alpha -= 0.006;
+    if (g.alpha <= 0 || g.y < 60) {
+      gasParticles.splice(i, 1);
+      continue;
+    }
+    fCtx.fillStyle = g.color;
+    fCtx.globalAlpha = g.alpha;
+    fCtx.fillText(g.text, g.x, g.y);
+    fCtx.globalAlpha = 1;
+  }
+
+  // Draw Bunsen Burner Hardware
+  // Base
+  fCtx.fillStyle = '#334155';
+  fCtx.beginPath();
+  fCtx.roundRect(burnerX - 65, fH - 25, 130, 25, [10, 10, 0, 0]);
+  fCtx.fill();
+
+  // Tube
+  const tubeGrad = fCtx.createLinearGradient(burnerX - 18, 0, burnerX + 18, 0);
+  tubeGrad.addColorStop(0, '#475569');
+  tubeGrad.addColorStop(0.5, '#94a3b8');
+  tubeGrad.addColorStop(1, '#334155');
+  fCtx.fillStyle = tubeGrad;
+  fCtx.fillRect(burnerX - 16, burnerTopY, 32, fH - 25 - burnerTopY);
+
+  // Air Collar (rotates visually with O2 slider)
+  const collarY = burnerTopY + 55;
+  fCtx.fillStyle = '#1e293b';
+  fCtx.fillRect(burnerX - 19, collarY, 38, 22);
+  // Air hole opening proportional to o2Level
+  const holeW = Math.max(2, (o2Level / 100) * 20);
+  fCtx.fillStyle = '#38bdf8';
+  fCtx.beginPath();
+  fCtx.ellipse(burnerX, collarY + 11, holeW / 2, 6, 0, 0, Math.PI * 2);
+  fCtx.fill();
+
+  fCtx.fillStyle = '#cbd5e1';
+  fCtx.font = '13px sans-serif';
+  fCtx.fillText('Ρυθμιστής Αέρα (O₂)', burnerX, collarY + 38);
+
+  requestAnimationFrame(animateBurner);
+}
+
+/* =========================================================
+   PART 2: BALANCING INTERACTIVE TRAINER
+   ========================================================= */
+let selectedBalanceFuel = 'C3H8';
+let coeffs = { fuel: 1, o2: 1, co2: 1, h2o: 1 };
+
+function initBalanceUI() {
+  const listEl = document.getElementById('balance-fuel-list');
+  listEl.innerHTML = Object.keys(FUELS).map(k => {
+    const f = FUELS[k];
+    return `<button class="fuel-chip ${k === selectedBalanceFuel ? 'selected' : ''}" onclick="selectBalanceFuel('${k}')">
+      ${f.name} (${f.formula})
+    </button>`;
+  }).join('');
+  renderBalanceEquation();
+}
+
+function selectBalanceFuel(key) {
+  selectedBalanceFuel = key;
+  coeffs = { fuel: 1, o2: 1, co2: 1, h2o: 1 };
+  initBalanceUI();
+}
+
+function resetCoefficients() {
+  coeffs = { fuel: 1, o2: 1, co2: 1, h2o: 1 };
+  renderBalanceEquation();
+}
+
+function changeCoeff(role, delta) {
+  coeffs[role] = Math.max(1, Math.min(30, coeffs[role] + delta));
+  renderBalanceEquation();
+}
+
+function renderBalanceEquation() {
+  const f = FUELS[selectedBalanceFuel];
+  const board = document.getElementById('equation-board');
+
+  const makeTerm = (role, formulaHtml, color) => `
+    <div class="term-box">
+      <div class="coeff-control">
+        <button class="coeff-btn" onclick="changeCoeff('${role}', 1)">+</button>
+        <div class="coeff-num" style="color:${color}">${coeffs[role]}</div>
+        <button class="coeff-btn" onclick="changeCoeff('${role}', -1)">−</button>
+      </div>
+      <span>${formulaHtml}</span>
+    </div>
+  `;
+
+  board.innerHTML = `
+    ${makeTerm('fuel', f.formula, '#38bdf8')}
+    <span>+</span>
+    ${makeTerm('o2', 'O₂', '#f87171')}
+    <span style="color:#f97316; font-size:2.4rem;">→</span>
+    ${makeTerm('co2', 'CO₂', '#34d399')}
+    <span>+</span>
+    ${makeTerm('h2o', 'H₂O', '#60a5fa')}
+  `;
+
+  updateBalanceScales();
+}
+
+function updateBalanceScales() {
+  const f = FUELS[selectedBalanceFuel];
+
+  const cLeft  = coeffs.fuel * f.c;
+  const cRight = coeffs.co2 * 1;
+
+  const hLeft  = coeffs.fuel * f.h;
+  const hRight = coeffs.h2o * 2;
+
+  const oLeft  = coeffs.o2 * 2;
+  const oRight = coeffs.co2 * 2 + coeffs.h2o * 1;
+
+  const maxAtom = Math.max(cLeft, cRight, hLeft, hRight, oLeft, oRight, 6);
+
+  const updateCard = (elId, left, right, statusId, cardId) => {
+    document.getElementById(`${elId}-left-num`).textContent = left;
+    document.getElementById(`${elId}-right-num`).textContent = right;
+    document.getElementById(`${elId}-left-bar`).style.height = Math.max(8, (left / maxAtom) * 85) + 'px';
+    document.getElementById(`${elId}-right-bar`).style.height = Math.max(8, (right / maxAtom) * 85) + 'px';
+
+    const card = document.getElementById(cardId);
+    const stat = document.getElementById(statusId);
+    if (left === right) {
+      card.className = 'atom-scale-card balanced';
+      stat.innerHTML = '<span style="color:#6ee7b7">✔ Ισοσταθμισμένο</span>';
+    } else {
+      card.className = 'atom-scale-card unbalanced';
+      stat.innerHTML = `<span style="color:#fbbf24">${left > right ? 'Περισσότερα αριστερά' : 'Περισσότερα δεξιά'}</span>`;
+    }
+  };
+
+  updateCard('c', cLeft, cRight, 'c-status', 'card-C');
+  updateCard('h', hLeft, hRight, 'h-status', 'card-H');
+  updateCard('o', oLeft, oRight, 'o-status', 'card-O');
+
+  const fb = document.getElementById('balance-feedback');
+  if (cLeft === cRight && hLeft === hRight && oLeft === oRight) {
+    // Check if minimal integer ratio
+    const g = gcd(gcd(coeffs.fuel, coeffs.o2), gcd(coeffs.co2, coeffs.h2o));
+    if (g > 1) {
+      fb.className = 'status-banner hint';
+      fb.textContent = `Η εξίσωση ισοσταθμίστηκε, αλλά όλοι οι συντελεστές διαιρούνται με το ${g}! Απλοποιήστε τους.`;
+    } else {
+      fb.className = 'status-banner success';
+      fb.textContent = `🎉 Άριστα! Η αντίδραση τέλειας καύσης του ${f.name} (${f.formula}) είναι σωστά ισοσταθμισμένη!`;
+    }
+  } else {
+    fb.className = 'status-banner pending';
+    fb.textContent = 'Συνεχίστε να ρυθμίζετε τους συντελεστές μέχρι να πρασινίσουν και οι 3 κάρτες (C, H, O).';
+  }
+}
+
+function gcd(a, b) { return b === 0 ? a : gcd(b, a % b); }
+
+function showStepHint() {
+  const f = FUELS[selectedBalanceFuel];
+  const fb = document.getElementById('balance-feedback');
+  fb.className = 'status-banner hint';
+
+  const cLeft  = coeffs.fuel * f.c;
+  const cRight = coeffs.co2;
+  const hLeft  = coeffs.fuel * f.h;
+  const hRight = coeffs.h2o * 2;
+  const oLeft  = coeffs.o2 * 2;
+  const oRight = coeffs.co2 * 2 + coeffs.h2o;
+
+  if (cLeft !== cRight) {
+    fb.textContent = `Βήμα 1 (Άνθρακας): Έχετε ${cLeft} άτομα C αριστερά. Βάλτε συντελεστή ${cLeft} στο CO₂!`;
+  } else if (hLeft !== hRight) {
+    fb.textContent = `Βήμα 2 (Υδρογόνο): Έχετε ${hLeft} άτομα H αριστερά. Επειδή το H₂O έχει 2 υδρογόνα, βάλτε συντελεστή ${hLeft / 2} στο H₂O!`;
+  } else if (oLeft !== oRight) {
+    if (oRight % 2 !== 0) {
+      fb.textContent = `Βήμα 3 (Οξυγόνο): Δεξιά έχετε περιττό αριθμό ατόμων Ο (${oRight}). Διπλασιάστε τον συντελεστή του καυσίμου (${f.formula}) σε 2 και ξαναμετρήστε C και H!`;
+    } else {
+      fb.textContent = `Βήμα 3 (Οξυγόνο): Δεξιά έχετε ${oRight} άτομα O. Επειδή το O₂ έχει 2 άτομα, βάλτε συντελεστή ${oRight / 2} στο O₂!`;
+    }
+  } else {
+    fb.textContent = 'Όλα τα άτομα είναι ήδη ισοσταθμισμένα!';
+  }
+}
+
+// Initialize
+updateBurner();
+animateBurner();
+initBalanceUI();
+</script>
+</body>
+</html>
